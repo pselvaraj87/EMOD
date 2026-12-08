@@ -21,6 +21,21 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+          sparse-checkout: |
+            .github
+            Eradication
+            utils
+            interventions
+            campaign
+            baseReportLib
+            componentTests
+            UnitTest++
+            cajun
+            rapidjson
+            snappy
+            lz4
+            libsqlite
+            reporters
       - name: Pull official build environment
         run: docker pull "$BUILD_IMAGE"
       - name: Demonstrate regression and run fixed component tests
@@ -48,6 +63,21 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+          sparse-checkout: |
+            .github
+            Eradication
+            utils
+            interventions
+            campaign
+            baseReportLib
+            componentTests
+            UnitTest++
+            cajun
+            rapidjson
+            snappy
+            lz4
+            libsqlite
+            reporters
       - name: Pull official build environment
         run: docker pull "$BUILD_IMAGE"
       - name: Build Malaria executable and schema

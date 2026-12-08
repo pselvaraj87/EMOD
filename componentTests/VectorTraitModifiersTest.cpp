@@ -395,7 +395,7 @@ SUITE( VectorTraitModifiersTest )
     TEST_FIXTURE( VectorTraitModifiersFixture, TestTraitInvalidTrait )
     {
         TestHelper_ConfigureException( __LINE__, "testdata/VectorTraitModifiersTest/TestTraitInvalidTrait.json",
-                                       "Failed to find enum match for value 'BAD_TRAIT' and key 'Trait'.\nPossible values are:\nINFECTED_BY_HUMAN\nFECUNDITY\nFEMALE_EGG_RATIO\nSTERILITY\nTRANSMISSION_TO_HUMAN\nADJUST_FERTILE_EGGS\nMORTALITY\nINFECTED_PROGRESS" );
+                                       "Failed to find enum match for value 'BAD_TRAIT' and key 'Trait'.\nPossible values are:\nINFECTED_BY_HUMAN, FECUNDITY, FEMALE_EGG_RATIO, STERILITY, TRANSMISSION_TO_HUMAN, ADJUST_FERTILE_EGGS, MORTALITY, INFECTED_PROGRESS, OOCYST_PROGRESSION, SPOROZOITE_MORTALITY" );
     }
 
     TEST_FIXTURE( VectorTraitModifiersFixture, TestTraitInvalidModifierLow )

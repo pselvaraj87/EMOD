@@ -28,6 +28,9 @@ if [ "$baseline_status" -eq 0 ] || ! grep -q 'Failure in TestMaleMatingProportio
   echo 'Expected the original sampler to fail the mating proportions test.' >&2
   exit 1
 fi
+for suite in VectorPopulationTest VectorPopulationIndividualTest VectorCohortCollectionTest VectorFertilizerTest VectorGeneDriverTest VectorTraitModifiersTest; do
+  (cd componentTests && ../"$target" "$suite") 2>&1 | tee "$output/baseline-$suite.log"
+done
 cp "$output/VectorPopulation.fixed.cpp" "$source_file"
 trap - EXIT
 scons --Release --jobs=4 "$target" > "$output/fixed-build.log" 2>&1
