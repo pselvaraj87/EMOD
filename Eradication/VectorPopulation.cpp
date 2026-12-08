@@ -1773,7 +1773,8 @@ namespace Kernel
         // ---------------------------------------------------------------
         // --- Select a male cohort based on the cumulative unmated count.
         // ---------------------------------------------------------------
-        uint32_t ran = uint32_t( round( m_context->GetRng()->e() * float(m_UnmatedMaleTotal) ) );
+        // lower_bound expects a rank in [1, N]; including zero biases the edge cohorts.
+        uint32_t ran = 1u + m_context->GetRng()->uniformZeroToN32( m_UnmatedMaleTotal );
         auto it = std::lower_bound(m_MaleMatingCDF.begin(), m_MaleMatingCDF.end(), ran, CompareMaleGenomeDist );
         release_assert( it != m_MaleMatingCDF.end() );
 

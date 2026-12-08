@@ -13,6 +13,7 @@
 #include "VectorCohort.h"
 #include "VectorPopulation.h"
 #include "RANDOM.h"
+#include "RandomFake.h"
 #include "SimulationConfig.h"
 #include "VectorParameters.h"
 #include "VectorSpeciesParameters.h"
@@ -1081,4 +1082,119 @@ SUITE( VectorPopulationTest )
         printf( "prob_not_fed                              =%f\n", prob_not_fed );
     }
 #endif
+}
+
+// Exercise the production CDF builder, selector and depletion logic with known RNG inputs.
+SUITE( VectorPopulationMatingTest )
+{
+    using VectorPopulationFixture = SuiteVectorPopulationTest::VectorPopulationFixture;
+
+    struct MatingNodeContext : INodeContextFake
+    {
+        RandomFake rng;
+        MatingNodeContext() { rng.SetUL( 0 ); }
+        virtual RANDOMBASE* GetRng() override { return &rng; }
+    };
+
+    class MatingPopulation : public VectorPopulation
+    {
+    public:
+        MatingPopulation( INodeContext* context, const std::vector<uint32_t>& counts )
+        {
+            Initialize( context, 0, 0 );
+            for( size_t i = 0; i < counts.size(); ++i )
+            {
+                VectorGenome genome;
+                genome.SetLocus( 0, 0, 1 ); // male
+                genome.SetLocus( 1, i, i ); // distinct, ordered cohorts
+                MaleQueues.add( VectorCohortMale::CreateCohort( i + 1, 0.0f, 0.0f, 0.0f,
+                                                              counts[i], genome, 0 ), 0.0f, false );
+            }
+            BuildMaleMatingCDF( false );
+        }
+
+        uint32_t Select( bool consume = false )
+        {
+            auto it = SelectMaleMatingCohort();
+            uint32_t id = ( *it )->GetID();
+            if( consume ) UpdateMaleMatingCDF( it );
+            return id;
+        }
+
+        uint32_t Remaining() const { return m_UnmatedMaleTotal; }
+    };
+
+    TEST_FIXTURE( VectorPopulationFixture, TestMaleMatingProportions )
+    {
+        const std::vector<std::vector<uint32_t>> cases = {
+            { 1, 1 }, { 600, 20 }, { 600, 1 }, { 1, 600 },
+            { 600, 20, 1 }, { 601 }, { 0, 1, 0, 600, 0 }
+        };
+        // A deterministic grid avoids statistical flakiness while resolving the
+        // old half-male bias. Each RNG cell is sampled at its midpoint.
+        const uint32_t draws = 1u << 18;
+        for( const auto& counts : cases )
+        {
+            MatingNodeContext node;
+            MatingPopulation population( &node, counts );
+            std::vector<uint32_t> selected( counts.size(), 0 );
+            uint32_t total = population.Remaining();
+            for( uint32_t i = 0; i < draws; ++i )
+            {
+                node.rng.SetUL( ( i << 14 ) + ( 1u << 13 ) );
+                ++selected[ population.Select() - 1 ];
+            }
+            for( size_t i = 0; i < counts.size(); ++i )
+            {
+                double effective_males = double( selected[i] ) * total / draws;
+                CHECK_CLOSE( double( counts[i] ), effective_males, 0.01 );
+            }
+            CHECK_EQUAL( total, population.Remaining() );
+        }
+    }
+
+    TEST_FIXTURE( VectorPopulationFixture, TestMaleMatingBoundaries )
+    {
+        MatingNodeContext node;
+        MatingPopulation population( &node, { 1, 2, 1 } );
+        node.rng.SetUL( 0 );
+        CHECK_EQUAL( 1, population.Select() );
+        node.rng.SetUL( ( 1u << 30 ) - 1 );
+        CHECK_EQUAL( 1, population.Select() );
+        node.rng.SetUL( 1u << 30 );
+        CHECK_EQUAL( 2, population.Select() );
+        node.rng.SetUL( ( 3u << 30 ) - 1 );
+        CHECK_EQUAL( 2, population.Select() );
+        node.rng.SetUL( 3u << 30 );
+        CHECK_EQUAL( 3, population.Select() );
+        node.rng.SetUL( UINT32_MAX );
+        CHECK_EQUAL( 3, population.Select() );
+    }
+
+    TEST_FIXTURE( VectorPopulationFixture, TestMaleMatingDepletion )
+    {
+        MatingNodeContext node;
+        MatingPopulation population( &node, { 1, 1, 2 } );
+        node.rng.SetUL( 1u << 30 );
+        CHECK_EQUAL( 2, population.Select( true ) ); // exhaust middle
+        CHECK_EQUAL( 3, population.Remaining() );
+        node.rng.SetUL( 0 );
+        CHECK_EQUAL( 1, population.Select( true ) ); // exhaust first
+        CHECK_EQUAL( 2, population.Remaining() );
+        node.rng.SetUL( 0 );
+        CHECK_EQUAL( 3, population.Select( true ) ); // skip depleted entries
+        CHECK_EQUAL( 1, population.Remaining() );
+        node.rng.SetUL( UINT32_MAX );
+        CHECK_EQUAL( 3, population.Select( true ) );
+        CHECK_EQUAL( 0, population.Remaining() );
+
+        MatingPopulation last_depleted( &node, { 1, 1, 1 } );
+        node.rng.SetUL( UINT32_MAX );
+        CHECK_EQUAL( 3, last_depleted.Select( true ) );
+        node.rng.SetUL( UINT32_MAX );
+        CHECK_EQUAL( 2, last_depleted.Select( true ) );
+        node.rng.SetUL( UINT32_MAX );
+        CHECK_EQUAL( 1, last_depleted.Select( true ) );
+        CHECK_EQUAL( 0, last_depleted.Remaining() );
+    }
 }

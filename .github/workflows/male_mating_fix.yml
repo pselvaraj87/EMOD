@@ -1,0 +1,74 @@
+name: Build and test male mating fix
+
+on:
+  push:
+    branches: [fix/male-mating-sampling-main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  BUILD_IMAGE: ghcr.io/emod-hub/emod-ubuntu-buildenv@sha256:6da10c3cc60a6d29e86a2f71e762f8ead0187ebd95397214779b428d0a469836
+
+jobs:
+  regression:
+    if: github.repository == 'pselvaraj87/EMOD'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pull official build environment
+        run: docker pull "$BUILD_IMAGE"
+      - name: Demonstrate regression and run fixed component tests
+        run: |
+          mkdir -p mating-build
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e USER=pselvaraj87 -e HOME=/tmp -e BUILD_IMAGE \
+            -v "$PWD:/work" -w /work "$BUILD_IMAGE" \
+            bash .github/scripts/test-male-mating.sh
+      - name: Archive test evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: male-mating-test-results
+          path: mating-build/*.log
+          if-no-files-found: error
+          retention-days: 30
+
+  malaria:
+    if: github.repository == 'pselvaraj87/EMOD'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pull official build environment
+        run: docker pull "$BUILD_IMAGE"
+      - name: Build Malaria executable and schema
+        run: |
+          mkdir -p mating-build/package
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e USER=pselvaraj87 -e HOME=/tmp -e BUILD_IMAGE \
+            -v "$PWD:/work" -w /work "$BUILD_IMAGE" \
+            bash .github/scripts/build-male-mating.sh
+      - name: Archive executable with permissions preserved
+        uses: actions/upload-artifact@v7
+        with:
+          name: emod-malaria-mating-fix-linux-x64
+          path: mating-build/emod-malaria-mating-fix-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+      - name: Archive build log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: malaria-build-log
+          path: mating-build/*.log
+          if-no-files-found: error
+          retention-days: 30
